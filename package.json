@@ -34,7 +34,7 @@
     "@subsquid/util-internal": "^3.2.0",
     "dotenv": "^16.4.5",
     "pg": "^8.11.5",
-    "typeorm": "^0.3.20"
+    "typeorm": "^1.1.4"
   },
   "devDependencies": {
     "@subsquid/evm-typegen": "^4.3.0",
