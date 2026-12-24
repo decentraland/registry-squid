@@ -31,7 +31,10 @@ export interface VestingReader {
   read(vesting: string, block: { height: number; hash: string }): Promise<VestingFields | undefined>
 }
 
-/** The decimals of the tokens vestings are paid in that do not have 18, by address. */
+/**
+ * The decimals of the tokens vestings are paid in that do not have 18, by address. Any other token is
+ * taken for one of 18: a new one with fewer has to be added here, or its amounts are stored as 0.
+ */
 const TOKEN_DECIMALS: Record<string, bigint> = {
   '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48': 6n, // USDC
   '0xdac17f958d2ee523a2206206994597c13d831ec7': 6n, // USDT

@@ -4,7 +4,8 @@
 # Entity names, fields, ids and values follow the vestings subgraph (deployment
 # QmV6EB6uq5548oCdcjYU3pz1jLwwkSoKUg6DY5dZrAgvTN), so its queries run unchanged and its readers read
 # the same numbers, except for USDC and USDT amounts: the subgraph divides them by 10^18 too, which
-# leaves 0, and here they are divided by 10^6, their decimals. It includes what the subgraph does oddly:
+# leaves 0, and here they are divided by 10^6, their decimals (a version 1 total, from the fixed list
+# below, is the same on both). It includes what the subgraph does oddly:
 #   - amounts (released, total, vestedPerPeriod, a release's amount) are whole tokens, rounded down;
 #   - a version 1 release's amount is the running total the contract emits (`Released(released)` in
 #     Decentraland's TokenVesting), not what was released, and `released` adds those up; readers
