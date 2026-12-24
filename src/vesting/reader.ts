@@ -119,7 +119,7 @@ export function createVestingReader(
       beneficiary: lower(beneficiary),
       revoked,
       revocable,
-      released: tokens(released),
+      released: tokens(released, lower(token)),
       start,
       cliff,
       periodDuration: 0n,
@@ -151,7 +151,7 @@ export function createVestingReader(
         contract.getStop(),
         contract.getIsLinear(),
       ])
-    const vestedPerPeriod = perPeriod.map(tokens)
+    const vestedPerPeriod = perPeriod.map((amount) => tokens(amount, lower(token)))
     return {
       version: 2,
       token: lower(token),
@@ -159,7 +159,7 @@ export function createVestingReader(
       beneficiary: lower(beneficiary),
       revoked,
       revocable,
-      released: tokens(released),
+      released: tokens(released, lower(token)),
       start,
       cliff: start + cliff,
       periodDuration: period,

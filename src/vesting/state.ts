@@ -1,4 +1,4 @@
-import { toBytes } from '../common/hex'
+import { toBytes, toHex } from '../common/hex'
 import { PausedLog, ReleaseLog, Vesting } from '../model'
 import { VestingEvent } from './events'
 
@@ -31,8 +31,17 @@ export interface VestingReader {
   read(vesting: string, block: { height: number; hash: string }): Promise<VestingFields | undefined>
 }
 
-/** Wei as the subgraph keeps amounts: whole tokens, rounded down. */
-export const tokens = (wei: bigint) => wei / 10n ** 18n
+/** The decimals of the tokens vestings are paid in that do not have 18, by address. */
+const TOKEN_DECIMALS: Record<string, bigint> = {
+  '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48': 6n, // USDC
+  '0xdac17f958d2ee523a2206206994597c13d831ec7': 6n, // USDT
+}
+
+/**
+ * An amount of a token (its address in lower case) in whole tokens, rounded down. The subgraph takes
+ * every token for one of 18 decimals, which leaves 0 of any USDC or USDT amount.
+ */
+export const tokens = (amount: bigint, token: string) => amount / 10n ** (TOKEN_DECIMALS[token] ?? 18n)
 
 /** The vestings a batch touches, read once, and the logs it adds. */
 export class VestingState {
@@ -99,7 +108,7 @@ export async function applyVestingEvent(state: VestingState, ev: VestingEvent, r
     // A version 1 contract emits the running total released; the subgraph adds it up all the same.
     case 'ReleasedV1':
     case 'ReleasedV2': {
-      const amount = tokens(ev.amount)
+      const amount = tokens(ev.amount, toHex(vesting.token))
       vesting.released += amount
       // One id per vesting and timestamp: a second release in the same block replaces the first.
       const id = `${vesting.id}-${ev.timestamp}`

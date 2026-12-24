@@ -68,6 +68,24 @@ const v1Answers = {
   [v1Abi.functions.cliff.selector]: encodeUint(1610000000n),
 }
 
+const v2Answers = {
+  [v1Abi.functions.duration.selector]: revert(),
+  [v2Abi.functions.getToken.selector]: encodeAddress(TOKEN),
+  [v2Abi.functions.owner.selector]: encodeAddress(OWNER),
+  [v2Abi.functions.getBeneficiary.selector]: encodeAddress(BENEFICIARY),
+  [v2Abi.functions.getIsRevoked.selector]: encodeBool(false),
+  [v2Abi.functions.getIsRevocable.selector]: encodeBool(true),
+  [v2Abi.functions.getReleased.selector]: encodeUint(0n),
+  [v2Abi.functions.getStart.selector]: encodeUint(1700000000n),
+  [v2Abi.functions.getCliff.selector]: encodeUint(100n),
+  [v2Abi.functions.getPeriod.selector]: encodeUint(2592000n),
+  [v2Abi.functions.getVestedPerPeriod.selector]: encodeUints([1562n * ETH, 1563n * ETH]),
+  [v2Abi.functions.paused.selector]: encodeBool(true),
+  [v2Abi.functions.getIsPausable.selector]: encodeBool(true),
+  [v2Abi.functions.getStop.selector]: encodeUint(0n),
+  [v2Abi.functions.getIsLinear.selector]: encodeBool(false),
+}
+
 test('a version 1 contract is read with its hardcoded total, whole tokens, and a linear schedule', async () => {
   const vesting = Object.keys(network.v1Totals)[0]
   const { rpc, blocks } = fakeRpc({
@@ -99,23 +117,7 @@ test('a version 1 contract is read with its hardcoded total, whole tokens, and a
 })
 
 test('a version 2 contract, which reverts duration(), is read with an absolute cliff, a duration of its periods and their total', async () => {
-  const { rpc } = fakeRpc({
-    [v1Abi.functions.duration.selector]: revert(),
-    [v2Abi.functions.getToken.selector]: encodeAddress(TOKEN),
-    [v2Abi.functions.owner.selector]: encodeAddress(OWNER),
-    [v2Abi.functions.getBeneficiary.selector]: encodeAddress(BENEFICIARY),
-    [v2Abi.functions.getIsRevoked.selector]: encodeBool(false),
-    [v2Abi.functions.getIsRevocable.selector]: encodeBool(true),
-    [v2Abi.functions.getReleased.selector]: encodeUint(0n),
-    [v2Abi.functions.getStart.selector]: encodeUint(1700000000n),
-    [v2Abi.functions.getCliff.selector]: encodeUint(100n),
-    [v2Abi.functions.getPeriod.selector]: encodeUint(2592000n),
-    [v2Abi.functions.getVestedPerPeriod.selector]: encodeUints([1562n * ETH, 1563n * ETH]),
-    [v2Abi.functions.paused.selector]: encodeBool(true),
-    [v2Abi.functions.getIsPausable.selector]: encodeBool(true),
-    [v2Abi.functions.getStop.selector]: encodeUint(0n),
-    [v2Abi.functions.getIsLinear.selector]: encodeBool(false),
-  })
+  const { rpc } = fakeRpc(v2Answers)
   const fields = await createVestingReader(network, rpc, 0).read(VESTING, BLOCK)
   assert.equal(fields?.version, 2)
   assert.equal(fields?.cliff, 1700000100n)
@@ -124,6 +126,29 @@ test('a version 2 contract, which reverts duration(), is read with an absolute c
   assert.equal(fields?.total, 3125n)
   assert.equal(fields?.paused, true)
   assert.equal(fields?.linear, false)
+})
+
+test('the amounts of a USDC vesting are read in whole tokens of 6 decimals, whatever its version', async () => {
+  // As the contract answers it: `lower` is what matches it to the token's decimals.
+  const token = encodeAddress('0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48')
+  const v1 = fakeRpc({
+    ...v1Answers,
+    [v1Abi.functions.token.selector]: token,
+    [v1Abi.functions.released.selector]: encodeUint(240000_000000n),
+    [v1Abi.functions.duration.selector]: encodeUint(31536000n),
+  })
+  assert.equal((await createVestingReader(network, v1.rpc, 0).read(VESTING, BLOCK))?.released, 240000n)
+
+  const v2 = fakeRpc({
+    ...v2Answers,
+    [v2Abi.functions.getToken.selector]: token,
+    [v2Abi.functions.getReleased.selector]: encodeUint(1562_500000n),
+    [v2Abi.functions.getVestedPerPeriod.selector]: encodeUints([1562_500000n, 1563_000000n]),
+  })
+  const fields = await createVestingReader(network, v2.rpc, 0).read(VESTING, BLOCK)
+  assert.equal(fields?.released, 1562n)
+  assert.deepEqual(fields?.vestedPerPeriod, [1562n, 1563n])
+  assert.equal(fields?.total, 3125n)
 })
 
 test('a contract with no code, or whose getters all revert, is not a vesting', async () => {
