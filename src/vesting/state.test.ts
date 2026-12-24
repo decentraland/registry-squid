@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import * as factoryAbi from '../abi/VestingFactory'
 import * as v1Abi from '../abi/TokenVesting'
 import * as v2Abi from '../abi/PeriodicTokenVesting'
-import { toHex } from '../common/hex'
+import { toBytes, toHex } from '../common/hex'
 import { Vesting } from '../model'
 import { VESTING_NETWORKS } from './config'
 import { decodeVestingLog, VestingEvent } from './events'
@@ -94,6 +94,16 @@ test('a release adds whole tokens and logs them by timestamp; a version 1 one ad
   )
 })
 
+test('a USDC or USDT release is counted in whole tokens of 6 decimals, not of 18', async () => {
+  for (const token of ['0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48', '0xdac17f958d2ee523a2206206994597c13d831ec7']) {
+    const { state, apply } = setup({ ...v1Fields, token })
+    await apply({ ...at(1, 100), kind: 'VestingCreated', vesting: VESTING })
+    await apply({ ...at(2, 200), kind: 'ReleasedV2', vesting: VESTING, amount: 51511_523919n })
+    assert.equal(state.vestings.get(VESTING)!.released, 51511n)
+    assert.deepEqual([...state.releaseLogs.values()].map((l) => l.amount), [51511n])
+  }
+})
+
 test('two releases of one vesting in the same block keep the last log, as the subgraph does, and add both', async () => {
   const { state, apply } = setup()
   await apply({ ...at(1, 100), kind: 'VestingCreated', vesting: VESTING })
@@ -156,7 +166,7 @@ test('events of contracts the factory did not create are left out', async () => 
 })
 
 test('a vesting created in an earlier batch is read from the store', async () => {
-  const stored = new Vesting({ id: VESTING, released: 1n, paused: false })
+  const stored = new Vesting({ id: VESTING, released: 1n, paused: false, token: toBytes(v1Fields.token) })
   const state = new VestingState({ get: async (id) => (id === VESTING ? stored : undefined) })
   await applyVestingEvent(state, { ...at(9, 900), kind: 'ReleasedV2', vesting: VESTING, amount: 2n * ETH }, { read: async () => v1Fields })
   assert.equal(stored.released, 3n)
